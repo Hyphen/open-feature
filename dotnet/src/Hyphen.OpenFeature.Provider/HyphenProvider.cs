@@ -2,6 +2,7 @@ using OpenFeature.Model;
 using Metadata = OpenFeature.Model.Metadata;
 using OpenFeature.Constant;
 using OpenFeature;
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -9,18 +10,23 @@ namespace Hyphen.OpenFeature.Provider
 {
     public class HyphenProvider : FeatureProvider
     {
-        private const string Name = "hyphen-toggle-dotnet";
+        internal const string Name = "hyphen-toggle-dotnet";
         private readonly HyphenClient _hyphenClient;
+        private readonly HyphenHook _telemetryHook;
         private readonly HyphenProviderOptions _options;
-        private readonly string _publicKey;
         private readonly Metadata _providerMetadata = new Metadata(Name);
 
         public HyphenProvider(string publicKey, HyphenProviderOptions options)
         {
             ValidateOptions(options);
-            _publicKey = publicKey;
             _hyphenClient = new HyphenClient(publicKey, options);
             _options = options;
+            _telemetryHook = new HyphenHook(publicKey, options);
+        }
+
+        public override IImmutableList<Hook> GetProviderHooks()
+        {
+            return ImmutableList.Create<Hook>(_telemetryHook);
         }
 
         private static void ValidateOptions(HyphenProviderOptions options)
@@ -58,7 +64,6 @@ namespace Hyphen.OpenFeature.Provider
         public override Task InitializeAsync(EvaluationContext context, CancellationToken cancellationToken = default(CancellationToken))
         {
             EvaluationContext _context = BuildContext(context);
-            Api.Instance.AddHooks(new HyphenHook(_publicKey, _options));
             Api.Instance.SetContext(_context);
             return Task.CompletedTask;
         }

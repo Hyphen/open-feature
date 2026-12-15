@@ -111,6 +111,21 @@ public class HyphenProviderTests
     }
 
     [Fact]
+    public async Task InitializeAsync_DoesNotAddGlobalHook()
+    {
+        Api.Instance.ClearHooks();
+        var provider = new HyphenProvider(_testPublicKey, _defaultOptions);
+        var context = EvaluationContext.Builder()
+            .SetTargetingKey("test-user")
+            .Build();
+
+        await provider.InitializeAsync(context);
+
+        Assert.DoesNotContain(Api.Instance.GetHooks(), hook => hook is HyphenHook);
+        Assert.Contains(provider.GetProviderHooks(), hook => hook is HyphenHook);
+    }
+
+    [Fact]
     public async Task ResolveBooleanValueAsync_WithValidFlag_ReturnsCorrectValue()
     {
         var provider = new HyphenProvider(_testPublicKey, _defaultOptions);

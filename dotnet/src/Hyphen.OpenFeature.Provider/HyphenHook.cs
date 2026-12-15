@@ -12,6 +12,12 @@ namespace Hyphen.OpenFeature.Provider
             {
                 return;
             }
+
+            if (!string.Equals(context.ProviderMetadata?.Name, HyphenProvider.Name, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             HyphenClient hyphenClient = new(publicKey, options);
             ContextPayload payloadFromContext = hyphenClient.BuildPayloadFromContext(context.EvaluationContext);
             string type = details.FlagMetadata?.GetString("type") ?? details.Value!.GetType().Name;

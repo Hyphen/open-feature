@@ -46,4 +46,64 @@ public class HyphenHookTests
         await hook.AfterAsync(hookContext, details);
     }
 
+    [Fact]
+    public async Task AfterAsync_WithOtherProvider_SkipsTelemetry()
+    {
+        var options = new HyphenProviderOptions
+        {
+            Application = "test-app",
+            Environment = "test-env",
+            EnableToggleUsage = true,
+            HorizonUrls = ["not-a-url"]
+        };
+        var hook = new HyphenHook(_testPublicKey, options);
+        var flagKey = "test-flag";
+        var value = new Value(true);
+        var metadata = new Dictionary<string, object> { { "type", "boolean" } };
+        var otherProvider = new Metadata("other-provider");
+
+        var hookContext = new HookContext<Value>(flagKey, value, FlagValueType.Boolean, _clientMetadata, otherProvider, _defaultContext);
+        var details = new FlagEvaluationDetails<Value>(
+            flagKey,
+            value,
+            ErrorType.None,
+            "test reason",
+            null,
+            null,
+            new ImmutableMetadata(metadata)
+        );
+
+        await hook.AfterAsync(hookContext, details);
+    }
+
+    [Fact]
+    public async Task AfterAsync_WithThisProvider_AttemptsTelemetry()
+    {
+        var options = new HyphenProviderOptions
+        {
+            Application = "test-app",
+            Environment = "test-env",
+            EnableToggleUsage = true,
+            HorizonUrls = ["not-a-url"]
+        };
+        var hook = new HyphenHook(_testPublicKey, options);
+        var flagKey = "test-flag";
+        var value = new Value(true);
+        var metadata = new Dictionary<string, object> { { "type", "boolean" } };
+        var thisProvider = _providerMetadata;
+
+        var hookContext = new HookContext<Value>(flagKey, value, FlagValueType.Boolean, _clientMetadata, thisProvider, _defaultContext);
+        var details = new FlagEvaluationDetails<Value>(
+            flagKey,
+            value,
+            ErrorType.None,
+            "test reason",
+            null,
+            null,
+            new ImmutableMetadata(metadata)
+        );
+
+        await Assert.ThrowsAsync<UriFormatException>(() => hook.AfterAsync(hookContext, details).AsTask());
+    }
+
 }
