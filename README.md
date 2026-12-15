@@ -33,11 +33,12 @@ The providers used to live in separate repositories. They were moved here with t
 
 ## Releases
 
-All packages have the same version. A maintainer sets the version when they publish a GitHub release:
+All packages have the same version. A maintainer sets the version by hand:
 
-1. A maintainer publishes a [GitHub release](https://github.com/Hyphen/open-feature/releases) with a tag `vX.Y.Z`, for example `v1.2.0`.
-2. `release.yaml` runs the checks of each package.
-3. `release.yaml` publishes each package with the version `X.Y.Z`.
+1. A maintainer sets the version `X.Y.Z` in the package files and merges that change into `main`.
+2. The maintainer publishes a [GitHub release](https://github.com/Hyphen/open-feature/releases) with the tag `vX.Y.Z`, for example `v1.2.0`.
+3. `release.yaml` makes sure that the package files have the version of the tag. Then it runs the checks of each package.
+4. `release.yaml` publishes each package.
 
 | Package | Published by |
 |---|---|

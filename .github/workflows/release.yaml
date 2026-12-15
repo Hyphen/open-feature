@@ -1,9 +1,9 @@
 name: Release
 
-# A maintainer publishes a GitHub release with a tag `vX.Y.Z`. This workflow
-# then releases all packages with the version `X.Y.Z`. The tag sets the
-# version. The version in the package files is only the default for a local
-# build.
+# A maintainer sets the version `X.Y.Z` in the package files. Then the
+# maintainer publishes a GitHub release with the tag `vX.Y.Z`. This workflow
+# then releases all packages. It does not change a version. It stops before
+# the publish jobs if a package file does not have the version of the tag.
 #
 # - npm: the job stages the version. A maintainer approves it on npmjs.com.
 # - PyPI and NuGet: the job publishes the version. These registries have no
@@ -46,6 +46,8 @@ jobs:
   prepare:
     name: Prepare
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
@@ -62,6 +64,55 @@ jobs:
           git ls-remote --exit-code --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.version.outputs.tag }}
+          persist-credentials: false
+      # The maintainer sets the version in the package files. Go has no
+      # version file. Its version comes from the tag `go/vX.Y.Z`.
+      - name: Check the version in the package files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PACKAGE: ${{ github.event_name == 'release' && 'all' || inputs.package }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, tomllib
+
+          expected = os.environ["VERSION"]
+          selected = os.environ["PACKAGE"]
+
+          def node(path):
+              with open(path, encoding="utf-8") as file:
+                  return json.load(file)["version"]
+
+          def python(path):
+              with open(path, "rb") as file:
+                  return tomllib.load(file)["tool"]["poetry"]["version"]
+
+          def dotnet(path):
+              with open(path, encoding="utf-8-sig") as file:
+                  match = re.search(r"<Version>([^<]+)</Version>", file.read())
+              return match.group(1).strip() if match else "no <Version> element"
+
+          files = {
+              "dotnet": ("dotnet/src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj", dotnet),
+              "javascript-server": ("javascript/server/package.json", node),
+              "javascript-web": ("javascript/web/package.json", node),
+              "python": ("python/pyproject.toml", python),
+          }
+
+          failed = False
+          for package, (path, read) in files.items():
+              if selected not in ("all", package):
+                  continue
+              found = read(path)
+              if found == expected:
+                  print(f"{path}: {found}")
+              else:
+                  failed = True
+                  print(f"::error file={path}::The version is {found}. The release tag needs {expected}.")
+          sys.exit(1 if failed else 0)
+          PY
 
   # The check jobs have no registry access. No publish job starts until all
   # the check jobs are successful. Thus a failed test stops the full release.
@@ -91,9 +142,7 @@ jobs:
       - name: Test
         run: dotnet test --no-restore
       - name: Pack
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: dotnet pack src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj --configuration Release --output artifacts -p:Version="$VERSION"
+        run: dotnet pack src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj --configuration Release --output artifacts
       - name: Upload the package
         uses: actions/upload-artifact@v7
         with:
@@ -212,10 +261,6 @@ jobs:
         uses: abatilo/actions-poetry@v4
         with:
           poetry-version: '2.5.3'
-      - name: Set the version
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: poetry version "$VERSION"
       - name: Install dependencies
         run: poetry install --no-interaction
       - name: Lint
@@ -326,10 +371,6 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: npm ci
-      - name: Set the version
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
       - name: Build
         run: npm run build
       - name: Stage the package on npm
@@ -372,10 +413,6 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: npm ci
-      - name: Set the version
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
       - name: Build
         run: npm run build
       - name: Stage the package on npm

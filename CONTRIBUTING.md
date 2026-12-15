@@ -37,17 +37,34 @@ Each provider has its own workflow in `.github/workflows/` (`<provider>-pr.yaml`
 
 ## Releases
 
-All packages have the same version. No tool calculates the version. A maintainer sets it when they publish a GitHub release.
+All packages have the same version. No tool calculates or changes the version. A maintainer sets it in the package files and then publishes a GitHub release.
+
+### Set the version
+
+Set the same version `X.Y.Z` in these files. Then merge the change into `main`.
+
+| Package | File | Command or edit |
+|---|---|---|
+| .NET | `dotnet/src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj` | Edit the `<Version>` element. |
+| JavaScript (server) | `javascript/server/package.json` and `package-lock.json` | `npm version X.Y.Z --no-git-tag-version` in `javascript/server` |
+| JavaScript (web) | `javascript/web/package.json` and `package-lock.json` | `npm version X.Y.Z --no-git-tag-version` in `javascript/web` |
+| Python | `python/pyproject.toml` | `poetry version X.Y.Z` in `python`, or edit `version` |
+
+Go has no version file. The release workflow makes its tag.
 
 ### Publish a release
 
 1. Make sure that the checks on `main` are successful.
 2. Open [Releases](https://github.com/Hyphen/open-feature/releases) and select **Draft a new release**.
-3. Make a new tag `vX.Y.Z` on `main`, for example `v1.2.0`. The tag must have this format.
+3. Make a new tag `vX.Y.Z` on `main`, for example `v1.2.0`. The tag must have this format and the version from the package files.
 4. Write the release notes. **Generate release notes** makes a list of the merged pull requests.
 5. Select **Publish release**.
 
-The `Release` workflow (`release.yaml`) then starts. It runs the checks of each package. If all checks are successful, it publishes each package with the version `X.Y.Z`:
+The `Release` workflow (`release.yaml`) then starts. It does these steps in sequence:
+
+1. It compares the version in each package file with the tag. If a file has a different version, the workflow stops. No package is published.
+2. It runs the checks of each package. If a check fails, the workflow stops. No package is published.
+3. It publishes each package:
 
 | Package | Registry | Result |
 |---|---|---|
@@ -57,10 +74,9 @@ The `Release` workflow (`release.yaml`) then starts. It runs the checks of each 
 | JavaScript (web) | npm | The version is staged. A maintainer must approve it. |
 | Python | PyPI | The version is public. |
 
-- The tag sets the version. The workflow writes the version into each package before the build.
-- The version in `package.json`, `pyproject.toml`, and the `.csproj` file is only the default for a local build. You can keep these files equal to the last release, but the release does not use them.
 - A draft release and a pre-release do not start the workflow. Use a draft to prepare the release notes.
 - Each release publishes all packages, also a package that has no change.
+- If the workflow stops because of a version, correct the package files on `main`. Then delete the release and its tag, and publish the release again.
 
 ### Approve a staged npm version
 
