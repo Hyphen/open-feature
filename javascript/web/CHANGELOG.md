@@ -5,6 +5,13 @@
 
 * add environment validation ([#17](https://github.com/Hyphen/openfeature-provider-javascript-web/issues/17)) ([ea91021](https://github.com/Hyphen/openfeature-provider-javascript-web/commit/ea91021c9aba728e6c8cedeae92ed33d31ab3998))
 
+## [1.0.7](https://github.com/Hyphen/open-feature/compare/javascript-web-v1.0.6...javascript-web-v1.0.7) (2026-12-15)
+
+
+### Bug Fixes
+
+* scope telemetry and keep the latest flag snapshot ([#25](https://github.com/Hyphen/open-feature/issues/25)) ([28921cd](https://github.com/Hyphen/open-feature/commit/28921cda58234a26d228188d524420fe2692deb3))
+
 ## [1.0.5](https://github.com/Hyphen/openfeature-provider-javascript-web/compare/v1.0.4...v1.0.5) (2025-01-28)
 
 
