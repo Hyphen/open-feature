@@ -535,6 +535,37 @@ describe('HyphenProvider', () => {
       expect(validateContextSpy).toHaveBeenCalledWith(validatedContext);
 
     });
+
+    it('should keep the latest evaluation when an older request finishes later', async () => {
+      const pending: Array<(value: EvaluationResponse) => void> = [];
+      vi.spyOn(provider['hyphenClient'], 'evaluate').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            pending.push(resolve);
+          }),
+      );
+
+      const oldResponse: EvaluationResponse = {
+        toggles: {
+          old: createMockEvaluation('old', false, 'boolean'),
+        },
+      };
+      const currentResponse: EvaluationResponse = {
+        toggles: {
+          current: createMockEvaluation('current', true, 'boolean'),
+        },
+      };
+
+      const firstChange = provider.onContextChange?.({ targetingKey: 'user-a' }, { targetingKey: 'user-b' });
+      const secondChange = provider.onContextChange?.({ targetingKey: 'user-b' }, { targetingKey: 'user-c' });
+
+      pending[1](currentResponse);
+      await secondChange;
+      pending[0](oldResponse);
+      await firstChange;
+
+      expect(provider['evaluationResponse']).toBe(currentResponse);
+    });
   });
 
   describe('isContextEqual', () => {

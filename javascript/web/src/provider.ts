@@ -32,6 +32,7 @@ export class HyphenProvider implements Provider {
   public readonly options: HyphenProviderOptions;
   private readonly hyphenClient: HyphenClient;
   private evaluationResponse: EvaluationResponse | undefined;
+  private evaluationGeneration = 0;
 
   public events: OpenFeatureEventEmitter;
   public runsOn: Paradigm = 'client';
@@ -116,19 +117,25 @@ export class HyphenProvider implements Provider {
 
   async initialize(context?: EvaluationContext): Promise<void> {
     if (context && context.targetingKey) {
-      const { application, environment } = this.options;
-      const validatedContext = this.validateContext({ ...context, application, environment });
-      this.evaluationResponse = await this.hyphenClient.evaluate(validatedContext);
+      await this.loadEvaluation(context);
     }
   }
 
   async onContextChange?(oldContext: EvaluationContext, newContext: EvaluationContext): Promise<void> {
-    const { application, environment } = this.options;
     const hasContextChanged = !this.isContextEqual(oldContext, newContext);
 
     if (hasContextChanged) {
-      const validatedContext = this.validateContext({ ...newContext, application, environment });
-      this.evaluationResponse = await this.hyphenClient.evaluate(validatedContext);
+      await this.loadEvaluation(newContext);
+    }
+  }
+
+  private async loadEvaluation(context: EvaluationContext): Promise<void> {
+    const { application, environment } = this.options;
+    const validatedContext = this.validateContext({ ...context, application, environment });
+    const generation = ++this.evaluationGeneration;
+    const evaluationResponse = await this.hyphenClient.evaluate(validatedContext);
+    if (generation === this.evaluationGeneration) {
+      this.evaluationResponse = evaluationResponse;
     }
   }
 
