@@ -39,7 +39,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
-    "@types/eslint-config-prettier": "^6.11.3",
+    "@types/eslint-config-prettier": "^10.1.8",
     "@types/object-hash": "^3.0.6",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.75.0",
