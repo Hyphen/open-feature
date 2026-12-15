@@ -76,8 +76,11 @@ jobs:
               ;;
           esac
           git ls-remote --exit-code --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG"
+      # A manual publish does not make new releases. Then the publish jobs
+      # use only the tag from the input.
       - uses: googleapis/release-please-action@v5
         id: release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.package == 'none' }}
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
