@@ -25,18 +25,11 @@ Each provider is self-contained: there is no root-level build, and a change to o
 
 ## Commit messages
 
-Commits and pull request titles **must** follow [Conventional Commits](https://www.conventionalcommits.org/). They drive versioning:
-
-| Type | Effect on the package's version |
-|---|---|
-| `fix:` | patch (`1.2.3` → `1.2.4`) |
-| `feat:` | minor (`1.2.3` → `1.3.0`) |
-| `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer | major (`1.2.3` → `2.0.0`) |
-| `chore:`, `docs:`, `ci:`, `test:`, `refactor:`, `build:` | no release |
+Commits and pull request titles **must** follow [Conventional Commits](https://www.conventionalcommits.org/), for example `fix:`, `feat:`, `docs:`, or `chore:`. Add `!` or a `BREAKING CHANGE:` footer for a change that is not compatible.
 
 Use the provider as the scope, for example `fix(go): handle empty targeting key` or `feat(javascript-web): add cache TTL option`.
 
-release-please decides which package a commit belongs to from the **files it changes**, not from the scope. Keep each pull request to one provider when you can: a `fix:` that touches two providers releases both.
+Commit messages do not set the version. A maintainer sets the version when they publish a release. The commit types help the maintainer select the next version and write the release notes.
 
 ## Continuous integration
 
@@ -44,21 +37,30 @@ Each provider has its own workflow in `.github/workflows/` (`<provider>-pr.yaml`
 
 ## Releases
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please) (`release-please-config.json` and `.release-please-manifest.json` at the root):
+All packages have the same version. No tool calculates the version. A maintainer sets it when they publish a GitHub release.
 
-1. After commits land on `main`, release-please opens a release pull request per provider, titled like `chore(main): release javascript-server 1.0.8`, which updates the version and `CHANGELOG.md`.
-2. When a maintainer merges that pull request, release-please makes the tag and the GitHub release. Then the publish jobs of that package start in `release.yaml`.
-3. The publish jobs send the package to its registry:
+### Publish a release
 
-| Package | Tag | Registry | Result of the publish jobs |
-|---|---|---|---|
-| .NET | `dotnet-vX.Y.Z` | NuGet | The version is public. |
-| Go | `go/vX.Y.Z` | Go module proxy | The tag is the release. |
-| JavaScript (server) | `javascript-server-vX.Y.Z` | npm | The version is staged. A maintainer must approve it. |
-| JavaScript (web) | `javascript-web-vX.Y.Z` | npm | The version is staged. A maintainer must approve it. |
-| Python | `python-vX.Y.Z` | PyPI | The version is public. |
+1. Make sure that the checks on `main` are successful.
+2. Open [Releases](https://github.com/Hyphen/open-feature/releases) and select **Draft a new release**.
+3. Make a new tag `vX.Y.Z` on `main`, for example `v1.2.0`. The tag must have this format.
+4. Write the release notes. **Generate release notes** makes a list of the merged pull requests.
+5. Select **Publish release**.
 
-release-please opens a release pull request only for a package that has a commit with a release effect, such as `fix:` or `feat:`. To release a package that has no such commit, merge a `fix:` commit that changes a file of that package. To set the version, add a `Release-As: X.Y.Z` footer to that commit.
+The `Release` workflow (`release.yaml`) then starts. It runs the checks of each package. If all checks are successful, it publishes each package with the version `X.Y.Z`:
+
+| Package | Registry | Result |
+|---|---|---|
+| .NET | NuGet | The version is public. |
+| Go | Go module proxy | The workflow makes the tag `go/vX.Y.Z`. That tag is the Go release. |
+| JavaScript (server) | npm | The version is staged. A maintainer must approve it. |
+| JavaScript (web) | npm | The version is staged. A maintainer must approve it. |
+| Python | PyPI | The version is public. |
+
+- The tag sets the version. The workflow writes the version into each package before the build.
+- The version in `package.json`, `pyproject.toml`, and the `.csproj` file is only the default for a local build. You can keep these files equal to the last release, but the release does not use them.
+- A draft release and a pre-release do not start the workflow. Use a draft to prepare the release notes.
+- Each release publishes all packages, also a package that has no change.
 
 ### Approve a staged npm version
 
@@ -83,12 +85,12 @@ To remove a staged version, use `npm stage reject <stage-id>`.
 
 ### Publish a package again
 
-If a publish job fails after release-please made the tag, correct the cause. Then do one of these steps:
+If a publish job fails, correct the cause. Then do one of these steps:
 
 - Select **Re-run failed jobs** on the failed `Release` run.
-- Start the `Release` workflow manually on `main`. Select the package and enter its release tag, for example `python-v1.1.2`.
+- Start the `Release` workflow manually on `main`. Enter the release tag, for example `v1.2.0`, and select the package that failed.
 
-A registry does not accept the same version two times. If the registry has the version, release a new version.
+A registry does not accept the same version two times. If the registry has the version of a package, do not publish that package again. If a correction needs a code change, publish a new release.
 
 ### Registry setup (one-time, for maintainers)
 
@@ -104,7 +106,7 @@ The publish jobs use trusted publishing (OpenID Connect). GitHub keeps no regist
 - A new NuGet policy is active for 7 days. It becomes permanent after the first successful publish. You can start the 7 days again on the Trusted Publishing page.
 - On each npm package, set **Publishing access** to **Require two-factor authentication and disallow tokens**.
 
-GitHub makes the environments `npm`, `pypi`, and `nuget` on the first run of their jobs. In **Settings** → **Environments**, limit each environment to the `main` branch. For `pypi` and `nuget`, add required reviewers. Then a reviewer approves the publish job before the version becomes public.
+GitHub makes the environments `npm`, `pypi`, and `nuget` on the first run of their jobs. In **Settings** → **Environments**, limit each environment to the tags `v*` and the branch `main`. For `pypi` and `nuget`, you can add required reviewers. Then a reviewer approves the publish job before the version becomes public.
 
 The workflows use these GitHub secrets:
 
@@ -114,20 +116,6 @@ The workflows use these GitHub secrets:
 | `CODECOV_TOKEN` | `go-pr.yaml` | Upload of the Go coverage report to Codecov. |
 
 GitHub supplies `GITHUB_TOKEN` automatically. The workflows do not use `NPM_TOKEN`, `PYPI_TOKEN`, or `NUGET_API_KEY`. Delete these secrets.
-
-### Baseline tags (one-time, for maintainers)
-
-release-please finds each package's previous release by its tag. The providers' earlier releases were tagged in their old repositories, so after the consolidation pull request is merged (with a **merge commit**), push one baseline tag per package on that merge commit:
-
-```bash
-git tag go/v1.0.4 <merge-commit-sha>
-git tag javascript-server-v1.0.7 <merge-commit-sha>
-git tag javascript-web-v1.0.6 <merge-commit-sha>
-git tag python-v1.1.1 <merge-commit-sha>
-git push origin go/v1.0.4 javascript-server-v1.0.7 javascript-web-v1.0.6 python-v1.1.1
-```
-
-The tag names must match exactly. Until these tags exist, `bootstrap-sha` in `release-please-config.json` keeps release-please from counting the imported history again. Once they exist, `bootstrap-sha` is no longer used and can be removed. The `go/v1.0.4` tag also makes `go get github.com/hyphen/open-feature/go@v1.0.4` work.
 
 ## Creating issues
 

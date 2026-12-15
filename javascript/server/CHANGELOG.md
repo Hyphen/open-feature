@@ -1,3 +1,7 @@
+# Changelog
+
+This file shows the releases up to the version below. For later releases, see the [GitHub releases](https://github.com/Hyphen/open-feature/releases).
+
 ## [1.0.7](https://github.com/Hyphen/openfeature-provider-javascript-server/compare/v1.0.6...v1.0.7) (2025-03-10)
 
 

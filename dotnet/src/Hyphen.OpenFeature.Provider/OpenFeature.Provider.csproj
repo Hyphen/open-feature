@@ -6,7 +6,7 @@
         <Nullable>enable</Nullable>
         <RootNamespace>Hyphen.OpenFeature.Provider</RootNamespace>
         <PackageId>Hyphen.OpenFeature.Provider</PackageId>
-        <Version>1.0.0</Version> <!-- x-release-please-version -->
+        <Version>1.2.0</Version>
         <Authors>Hyphen</Authors>
         <Company>Hyphen</Company>
         <Description>Hyphen provider implementation for OpenFeature .NET SDK</Description>

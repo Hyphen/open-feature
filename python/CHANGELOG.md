@@ -1,5 +1,7 @@
 # CHANGELOG
 
+This file shows the releases up to the version below. For later releases, see the [GitHub releases](https://github.com/Hyphen/open-feature/releases).
+
 
 ## v1.1.0 (2025-04-03)
 

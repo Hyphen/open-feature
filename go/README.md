@@ -1,6 +1,6 @@
 # Hyphen OpenFeature Provider for Go
 
-[![Latest Release](https://img.shields.io/github/v/release/Hyphen/open-feature?filter=go%2F*&label=release)](https://github.com/Hyphen/open-feature/releases?q=go%2F&expanded=true)
+[![Latest Release](https://img.shields.io/github/v/release/Hyphen/open-feature?label=release)](https://github.com/Hyphen/open-feature/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/hyphen/open-feature/go.svg)](https://pkg.go.dev/github.com/hyphen/open-feature/go)
 [![License](https://img.shields.io/github/license/Hyphen/open-feature)](https://github.com/Hyphen/open-feature/blob/main/go/LICENSE)
 

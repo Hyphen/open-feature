@@ -1,5 +1,7 @@
 # Changelog
 
+This file shows the releases up to the version below. For later releases, see the [GitHub releases](https://github.com/Hyphen/open-feature/releases).
+
 ## [1.0.4](https://github.com/Hyphen/openfeature-provider-go/compare/v1.0.3...v1.0.4) (2025-12-18)
 
 
