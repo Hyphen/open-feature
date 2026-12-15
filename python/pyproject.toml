@@ -5,11 +5,16 @@ description = "Hyphen provider for OpenFeature Python SDK"
 authors = ["Hyphen AI"]
 readme = "README.md"
 license = "MIT"
+homepage = "https://github.com/Hyphen/open-feature/tree/main/python"
 repository = "https://github.com/Hyphen/open-feature"
 documentation = "https://github.com/Hyphen/open-feature/tree/main/python"
 packages = [
     { include = "openfeature_provider_hyphen", from = "src" }
 ]
+
+[tool.poetry.urls]
+Issues = "https://github.com/Hyphen/open-feature/issues"
+Changelog = "https://github.com/Hyphen/open-feature/blob/main/python/CHANGELOG.md"
 
 [tool.poetry.dependencies]
 python = "^3.8"

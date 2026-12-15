@@ -37,15 +37,17 @@ Releases are managed by [release-please](https://github.com/googleapis/release-p
 
 1. Changes land on `main` as [Conventional Commits](https://www.conventionalcommits.org/).
 2. release-please opens or updates a release pull request for every package that has releasable changes.
-3. Merging a release pull request tags the release, creates the GitHub release and publishes the package.
+3. When a maintainer merges a release pull request, release-please makes the tag and the GitHub release. Then `release.yaml` publishes the package.
 
 | Package | Tag format | Published by |
 |---|---|---|
+| .NET | `dotnet-vX.Y.Z` | `release.yaml` → NuGet |
 | Go | `go/vX.Y.Z` | the tag itself (Go module proxy) |
-| JavaScript (server) | `javascript-server-vX.Y.Z` | `release.yaml` → npm |
-| JavaScript (web) | `javascript-web-vX.Y.Z` | `release.yaml` → npm |
+| JavaScript (server) | `javascript-server-vX.Y.Z` | `release.yaml` → npm (staged) |
+| JavaScript (web) | `javascript-web-vX.Y.Z` | `release.yaml` → npm (staged) |
 | Python | `python-vX.Y.Z` | `release.yaml` → PyPI |
-| .NET | — | `dotnet-release.yaml` (manual dispatch) → NuGet |
+
+npm holds a staged version until a maintainer approves it. The publish jobs use trusted publishing (OpenID Connect), not registry tokens. See [CONTRIBUTING.md](CONTRIBUTING.md#releases) for the approval step, the registry setup, and the GitHub secrets.
 
 ## Contributing
 

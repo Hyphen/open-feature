@@ -1,18 +1,40 @@
 name: Release
 
-# release-please opens one release pull request per package. Merging a release
-# pull request tags the release, creates the GitHub release, and then the
-# matching publish job below runs. Go is published by its `go/vX.Y.Z` tag.
+# release-please opens one release pull request for each package. When a
+# maintainer merges a release pull request, release-please makes the tag and
+# the GitHub release. Then the publish jobs of that package run.
+#
+# - npm: the job stages the version. A maintainer approves it on npmjs.com.
+# - PyPI and NuGet: the job publishes the version. These registries have no
+#   staged release.
+# - Go: the `go/vX.Y.Z` tag is the release.
+#
+# The publish jobs get registry access through OpenID Connect (trusted
+# publishing). Each registry trusts this file name and the job environment.
+# If you change one of them, update the trusted publisher on npm, PyPI, and
+# NuGet. See CONTRIBUTING.md.
 on:
   workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish again from a release tag
+        type: choice
+        default: none
+        options:
+          - none
+          - dotnet
+          - javascript-server
+          - javascript-web
+          - python
+      tag:
+        description: Release tag of that package, for example python-v1.1.2
+        type: string
+        default: ''
   push:
     branches: [main]
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  id-token: write
+# Each job sets the permissions that it needs.
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -22,7 +44,13 @@ jobs:
   release-please:
     name: Release Please
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     outputs:
+      dotnet_released: ${{ steps.release.outputs['dotnet--release_created'] }}
+      dotnet_tag: ${{ steps.release.outputs['dotnet--tag_name'] }}
       go_released: ${{ steps.release.outputs['go--release_created'] }}
       go_version: ${{ steps.release.outputs['go--version'] }}
       javascript_server_released: ${{ steps.release.outputs['javascript/server--release_created'] }}
@@ -32,6 +60,22 @@ jobs:
       python_released: ${{ steps.release.outputs['python--release_created'] }}
       python_tag: ${{ steps.release.outputs['python--tag_name'] }}
     steps:
+      # A manual run can publish a package again when its publish job failed.
+      # The tag must be a release tag of the selected package.
+      - name: Check the manual publish inputs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' }}
+        env:
+          PACKAGE: ${{ inputs.package }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$TAG" in
+            "$PACKAGE"-v[0-9]*) ;;
+            *)
+              echo "::error::The tag '$TAG' is not a release tag of the package '$PACKAGE'."
+              exit 1
+              ;;
+          esac
+          git ls-remote --exit-code --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG"
       - uses: googleapis/release-please-action@v5
         id: release
         with:
@@ -40,24 +84,32 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   publish-javascript-server:
-    name: Publish JavaScript Server
+    name: Stage JavaScript Server on npm
     needs: release-please
-    if: ${{ needs.release-please.outputs.javascript_server_released == 'true' }}
+    if: ${{ needs.release-please.outputs.javascript_server_released == 'true' || inputs.package == 'javascript-server' }}
     runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@hyphen/openfeature-server-provider
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: javascript/server
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.javascript_server_tag }}
-      - name: Use Node.js 20
+          ref: ${{ needs.release-please.outputs.javascript_server_tag || inputs.tag }}
+          persist-credentials: false
+      # `npm stage publish` needs npm 11.15.0 or later.
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: '20.x'
+          node-version: '24.x'
+          check-latest: true
           registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
-          cache-dependency-path: javascript/server/package-lock.json
+          package-manager-cache: false
       - name: Install dependencies
         run: npm ci
       - name: Lint
@@ -66,30 +118,44 @@ jobs:
         run: npm run test
       - name: Build
         run: npm run build
-      - name: Publish to npm
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Stage the package on npm
+        run: npm stage publish --access public
+      - name: Show the approval step
+        run: |
+          {
+            echo "### npm approval is necessary"
+            echo "The job staged \`@hyphen/openfeature-server-provider\`. The version is not public."
+            echo "A maintainer must approve it on npmjs.com in the **Staged Packages** tab."
+            echo "As an alternative, use \`npm stage list\` and \`npm stage approve <stage-id>\`."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish-javascript-web:
-    name: Publish JavaScript Web
+    name: Stage JavaScript Web on npm
     needs: release-please
-    if: ${{ needs.release-please.outputs.javascript_web_released == 'true' }}
+    if: ${{ needs.release-please.outputs.javascript_web_released == 'true' || inputs.package == 'javascript-web' }}
     runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@hyphen/openfeature-web-provider
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: javascript/web
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.javascript_web_tag }}
-      - name: Use Node.js 20
+          ref: ${{ needs.release-please.outputs.javascript_web_tag || inputs.tag }}
+          persist-credentials: false
+      # `npm stage publish` needs npm 11.15.0 or later.
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: '20.x'
+          node-version: '24.x'
+          check-latest: true
           registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
-          cache-dependency-path: javascript/web/package-lock.json
+          package-manager-cache: false
       - name: Install dependencies
         run: npm ci
       - name: Lint
@@ -98,23 +164,33 @@ jobs:
         run: npm run test
       - name: Build
         run: npm run build
-      - name: Publish to npm
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Stage the package on npm
+        run: npm stage publish --access public
+      - name: Show the approval step
+        run: |
+          {
+            echo "### npm approval is necessary"
+            echo "The job staged \`@hyphen/openfeature-web-provider\`. The version is not public."
+            echo "A maintainer must approve it on npmjs.com in the **Staged Packages** tab."
+            echo "As an alternative, use \`npm stage list\` and \`npm stage approve <stage-id>\`."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  publish-python:
-    name: Publish Python
+  # The build job has no registry access. The publish job runs no project code.
+  build-python:
+    name: Build Python
     needs: release-please
-    if: ${{ needs.release-please.outputs.python_released == 'true' }}
+    if: ${{ needs.release-please.outputs.python_released == 'true' || inputs.package == 'python' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: python
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.python_tag }}
+          ref: ${{ needs.release-please.outputs.python_tag || inputs.tag }}
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -131,10 +207,96 @@ jobs:
         run: poetry run pytest
       - name: Build
         run: poetry build
+      - name: Upload the distributions
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: python/dist/
+          if-no-files-found: error
+
+  publish-python:
+    name: Publish Python to PyPI
+    needs: build-python
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/hyphen-openfeature-provider
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/
       - name: Publish to PyPI
-        run: poetry publish
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  # The build job has no registry access. The publish job runs no project code.
+  build-dotnet:
+    name: Build .NET
+    needs: release-please
+    if: ${{ needs.release-please.outputs.dotnet_released == 'true' || inputs.package == 'dotnet' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.dotnet_tag || inputs.tag }}
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore dependencies
+        run: dotnet restore
+      - name: Check format
+        run: dotnet format --verify-no-changes
+      - name: Test
+        run: dotnet test --no-restore
+      - name: Pack
+        run: dotnet pack src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj --configuration Release --output artifacts
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-package
+          path: dotnet/artifacts/*.nupkg
+          if-no-files-found: error
+
+  publish-dotnet:
+    name: Publish .NET to NuGet
+    needs: build-dotnet
+    runs-on: ubuntu-latest
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Hyphen.OpenFeature.Provider
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: dotnet-package
+          path: artifacts/
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      # NuGet changes the OpenID Connect token for an API key that stays
+      # valid for one hour.
+      - name: Log in to NuGet
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push to NuGet
         env:
-          POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_TOKEN }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
 
   index-go-module:
     name: Index Go Module
@@ -144,4 +306,6 @@ jobs:
     continue-on-error: true
     steps:
       - name: Ask the Go module proxy to fetch the new version
-        run: curl -sSf "https://proxy.golang.org/github.com/hyphen/open-feature/go/@v/v${{ needs.release-please.outputs.go_version }}.info"
+        env:
+          GO_VERSION: ${{ needs.release-please.outputs.go_version }}
+        run: curl -sSf "https://proxy.golang.org/github.com/hyphen/open-feature/go/@v/v${GO_VERSION}.info"

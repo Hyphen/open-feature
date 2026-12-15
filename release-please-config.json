@@ -9,6 +9,16 @@
   "draft": false,
   "prerelease": false,
   "packages": {
+    "dotnet": {
+      "release-type": "simple",
+      "component": "dotnet",
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj"
+        }
+      ]
+    },
     "go": {
       "release-type": "go",
       "component": "go",

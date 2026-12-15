@@ -47,8 +47,73 @@ Each provider has its own workflow in `.github/workflows/` (`<provider>-pr.yaml`
 Releases are automated with [release-please](https://github.com/googleapis/release-please) (`release-please-config.json` and `.release-please-manifest.json` at the root):
 
 1. After commits land on `main`, release-please opens a release pull request per provider, titled like `chore(main): release javascript-server 1.0.8`, which updates the version and `CHANGELOG.md`.
-2. Merging that pull request tags the release (`go/vX.Y.Z`, `javascript-server-vX.Y.Z`, `javascript-web-vX.Y.Z`, `python-vX.Y.Z`), creates the GitHub release and publishes the package (npm, PyPI; Go is published by the tag itself).
-3. The .NET provider is released manually with the `.NET Release` workflow (`dotnet-release.yaml`) after bumping `<Version>` in `dotnet/src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj`.
+2. When a maintainer merges that pull request, release-please makes the tag and the GitHub release. Then the publish jobs of that package start in `release.yaml`.
+3. The publish jobs send the package to its registry:
+
+| Package | Tag | Registry | Result of the publish jobs |
+|---|---|---|---|
+| .NET | `dotnet-vX.Y.Z` | NuGet | The version is public. |
+| Go | `go/vX.Y.Z` | Go module proxy | The tag is the release. |
+| JavaScript (server) | `javascript-server-vX.Y.Z` | npm | The version is staged. A maintainer must approve it. |
+| JavaScript (web) | `javascript-web-vX.Y.Z` | npm | The version is staged. A maintainer must approve it. |
+| Python | `python-vX.Y.Z` | PyPI | The version is public. |
+
+release-please opens a release pull request only for a package that has a commit with a release effect, such as `fix:` or `feat:`. To release a package that has no such commit, merge a `fix:` commit that changes a file of that package. To set the version, add a `Release-As: X.Y.Z` footer to that commit.
+
+### Approve a staged npm version
+
+npm holds a staged version until a maintainer approves it. The version is not public before the approval. NuGet, PyPI, and the Go module proxy have no staged release.
+
+1. Sign in to npmjs.com with an account that can publish the package. The account must have two-factor authentication (2FA).
+2. Open the **Staged Packages** tab.
+3. Examine the staged version.
+4. Select **Approve**.
+
+As an alternative, use npm 11.15.0 or later:
+
+```bash
+npm stage list @hyphen/openfeature-server-provider
+```
+
+```bash
+npm stage approve <stage-id>
+```
+
+To remove a staged version, use `npm stage reject <stage-id>`.
+
+### Publish a package again
+
+If a publish job fails after release-please made the tag, correct the cause. Then do one of these steps:
+
+- Select **Re-run failed jobs** on the failed `Release` run.
+- Start the `Release` workflow manually on `main`. Select the package and enter its release tag, for example `python-v1.1.2`.
+
+A registry does not accept the same version two times. If the registry has the version, release a new version.
+
+### Registry setup (one-time, for maintainers)
+
+The publish jobs use trusted publishing (OpenID Connect). GitHub keeps no registry token. Each registry must trust this repository, the workflow file `release.yaml`, and the environment of the publish job:
+
+| Registry | Location of the setting | Values |
+|---|---|---|
+| npm, for each of the two packages | Package **Settings** → **Trusted publishing** → **GitHub Actions** | Organization or user `Hyphen`, repository `open-feature`, workflow filename `release.yaml`, environment name `npm`. Do not allow `npm publish`. Then the trusted publisher can only stage a version. |
+| PyPI | Project **Publishing** settings → GitHub publisher | Owner `Hyphen`, repository name `open-feature`, workflow name `release.yaml`, environment name `pypi` |
+| NuGet | Account **Trusted Publishing** page → new policy | Repository owner `Hyphen`, repository `open-feature`, workflow file `release.yaml`, environment `nuget` |
+
+- npm removes a new trusted publisher if it has no successful publish in 2 days. Add it immediately before the first release.
+- A new NuGet policy is active for 7 days. It becomes permanent after the first successful publish. You can start the 7 days again on the Trusted Publishing page.
+- On each npm package, set **Publishing access** to **Require two-factor authentication and disallow tokens**.
+
+GitHub makes the environments `npm`, `pypi`, and `nuget` on the first run of their jobs. In **Settings** → **Environments**, limit each environment to the `main` branch. For `pypi` and `nuget`, add required reviewers. Then a reviewer approves the publish job before the version becomes public.
+
+The workflows use these GitHub secrets:
+
+| Secret | Used by | Purpose |
+|---|---|---|
+| `NUGET_USER` | `release.yaml` | The nuget.org user name (not the email address) of the account that owns the trusted publishing policy. |
+| `CODECOV_TOKEN` | `go-pr.yaml` | Upload of the Go coverage report to Codecov. |
+
+GitHub supplies `GITHUB_TOKEN` automatically. The workflows do not use `NPM_TOKEN`, `PYPI_TOKEN`, or `NUGET_API_KEY`. Delete these secrets.
 
 ### Baseline tags (one-time, for maintainers)
 
