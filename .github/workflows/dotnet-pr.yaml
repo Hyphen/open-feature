@@ -80,3 +80,6 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build --configuration Release --no-restore
+      # Use the same command as release.yaml.
+      - name: Pack
+        run: dotnet pack src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj --configuration Release --output artifacts

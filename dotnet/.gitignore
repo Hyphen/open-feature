@@ -3,6 +3,7 @@ bin/
 obj/
 [Dd]ebug/
 [Rr]elease/
+artifacts/
 
 # Visual Studio files
 .vs/

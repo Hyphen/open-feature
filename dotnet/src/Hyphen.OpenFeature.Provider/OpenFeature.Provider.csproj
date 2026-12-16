@@ -6,19 +6,26 @@
         <Nullable>enable</Nullable>
         <RootNamespace>Hyphen.OpenFeature.Provider</RootNamespace>
         <PackageId>Hyphen.OpenFeature.Provider</PackageId>
-        <Version>1.0.0</Version>
+        <Version>1.2.0</Version>
         <Authors>Hyphen</Authors>
         <Company>Hyphen</Company>
         <Description>Hyphen provider implementation for OpenFeature .NET SDK</Description>
         <RepositoryUrl>https://github.com/Hyphen/open-feature</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <PackageProjectUrl>https://github.com/Hyphen/open-feature/tree/main/dotnet</PackageProjectUrl>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageTags>openfeature;feature-flags;hyphen;toggle</PackageTags>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
         <PackageReference Include="OpenFeature" Version="2.14.2" />
         <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     </ItemGroup>
 
 </Project>
