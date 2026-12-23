@@ -61,7 +61,12 @@ Each package has its own release workflow. A GitHub release starts the two npm w
 3. Make a new tag `vX.Y.Z` on `main`, for example `v1.2.0`. The tag must have this format and the version from the package files.
 4. Write the release notes. **Generate release notes** makes a list of the merged pull requests.
 5. Select **Publish release**. The two npm workflows start.
-6. Open **Actions**. For each of `.NET Release`, `Go Release`, and `Python Release`, select **Run workflow** and enter the tag `vX.Y.Z`.
+6. Open **Actions**.
+7. Select the `.NET Release` workflow.
+8. Select **Run workflow**.
+9. Enter the tag `vX.Y.Z`.
+10. Do steps 7 to 9 again for the `Go Release` workflow.
+11. Do steps 7 to 9 again for the `Python Release` workflow.
 
 | Package | Workflow | Start | Result |
 |---|---|---|---|
@@ -79,7 +84,11 @@ Each workflow does these steps in sequence:
 
 - A draft release and a pre-release do not start the npm workflows. Use a draft to prepare the release notes.
 - A failure in one workflow does not stop the other workflows.
-- If a workflow stops because of a version, correct the package file on `main`. Then delete the release and its tag, and publish the release again.
+
+If a workflow stops because of a version, first find out if a package from this tag is published or staged. The tag `go/vX.Y.Z` is also a published package.
+
+- If no package is published or staged, correct the package file on `main`. Delete the release and its tag. Then publish the release again.
+- If a package is published or staged, do not delete or move the tag. Set a new version in all the package files. Then publish a new release.
 
 ### Approve a staged npm version
 
@@ -107,7 +116,7 @@ To remove a staged version, use `npm stage reject <stage-id>`.
 If a publish job fails, correct the cause. Then do one of these steps:
 
 - Select **Re-run failed jobs** on the failed run.
-- Start the release workflow of that package manually and enter the release tag, for example `v1.2.0`.
+- Start the release workflow of that package manually. Enter the release tag, for example `v1.2.0`.
 
 A registry does not accept the same version two times. If the registry has the version of a package, do not publish that package again. If a correction needs a code change, publish a new release.
 
