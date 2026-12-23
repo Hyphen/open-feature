@@ -1,0 +1,103 @@
+name: Python Release
+
+# This workflow publishes `hyphen-openfeature-provider` to PyPI. A maintainer
+# starts it manually for a release tag `vX.Y.Z`.
+#
+# The workflow does not change the version. It stops if `pyproject.toml` does
+# not have the version of the tag. PyPI has no staged release. The version
+# becomes public when the publish job is complete.
+#
+# The publish job gets PyPI access through OpenID Connect (trusted
+# publishing). PyPI trusts this file name and the environment `pypi`. If you
+# change one of them, update the trusted publisher on PyPI. See
+# CONTRIBUTING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v1.2.0
+        type: string
+        required: true
+
+# Each job sets the permissions that it needs.
+permissions: {}
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: python
+
+jobs:
+  # The check job has no registry access. The publish job runs no project code.
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check the release tag
+        working-directory: ${{ github.workspace }}
+        run: |
+          if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::The tag '$RELEASE_TAG' does not have the format vX.Y.Z."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Check the version in pyproject.toml
+        run: |
+          FOUND="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['tool']['poetry']['version'])")"
+          if [ "v$FOUND" != "$RELEASE_TAG" ]; then
+            echo "::error file=python/pyproject.toml::The version is $FOUND. The release tag is $RELEASE_TAG."
+            exit 1
+          fi
+      - name: Install Poetry
+        uses: abatilo/actions-poetry@v4
+        with:
+          poetry-version: '2.5.3'
+      - name: Install dependencies
+        run: poetry install --no-interaction
+      - name: Lint
+        run: poetry run ruff check .
+      - name: Test
+        run: poetry run pytest
+      - name: Build
+        run: poetry build
+      - name: Upload the distributions
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: python/dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/hyphen-openfeature-provider
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

@@ -54,29 +54,41 @@ Go has no version file. The release workflow makes its tag.
 
 ### Publish a release
 
+Each package has its own release workflow. A GitHub release starts the two npm workflows. A maintainer starts the other workflows manually.
+
 1. Make sure that the checks on `main` are successful.
 2. Open [Releases](https://github.com/Hyphen/open-feature/releases) and select **Draft a new release**.
 3. Make a new tag `vX.Y.Z` on `main`, for example `v1.2.0`. The tag must have this format and the version from the package files.
 4. Write the release notes. **Generate release notes** makes a list of the merged pull requests.
-5. Select **Publish release**.
+5. Select **Publish release**. The two npm workflows start.
+6. Open **Actions**.
+7. Select the `.NET Release` workflow.
+8. Select **Run workflow**.
+9. Enter the tag `vX.Y.Z`.
+10. Do steps 7 to 9 again for the `Go Release` workflow.
+11. Do steps 7 to 9 again for the `Python Release` workflow.
 
-The `Release` workflow (`release.yaml`) then starts. It does these steps in sequence:
+| Package | Workflow | Start | Result |
+|---|---|---|---|
+| .NET | `dotnet-release.yaml` | Manual | The version is public on NuGet. |
+| Go | `go-release.yaml` | Manual | The workflow makes the tag `go/vX.Y.Z`. That tag is the Go release. |
+| JavaScript (server) | `javascript-server-release.yaml` | GitHub release, or manual | The version is staged on npm. A maintainer must approve it. |
+| JavaScript (web) | `javascript-web-release.yaml` | GitHub release, or manual | The version is staged on npm. A maintainer must approve it. |
+| Python | `python-release.yaml` | Manual | The version is public on PyPI. |
 
-1. It compares the version in each package file with the tag. If a file has a different version, the workflow stops. No package is published.
-2. It runs the checks of each package. If a check fails, the workflow stops. No package is published.
-3. It publishes each package:
+Each workflow does these steps in sequence:
 
-| Package | Registry | Result |
-|---|---|---|
-| .NET | NuGet | The version is public. |
-| Go | Go module proxy | The workflow makes the tag `go/vX.Y.Z`. That tag is the Go release. |
-| JavaScript (server) | npm | The version is staged. A maintainer must approve it. |
-| JavaScript (web) | npm | The version is staged. A maintainer must approve it. |
-| Python | PyPI | The version is public. |
+1. It compares the version in the package file with the tag. If the version is different, the workflow stops. The package is not published. Go has no version file, thus its workflow does not do this step.
+2. It runs the checks of the package. If a check fails, the workflow stops. The package is not published.
+3. It publishes the package.
 
-- A draft release and a pre-release do not start the workflow. Use a draft to prepare the release notes.
-- Each release publishes all packages, also a package that has no change.
-- If the workflow stops because of a version, correct the package files on `main`. Then delete the release and its tag, and publish the release again.
+- A draft release and a pre-release do not start the npm workflows. Use a draft to prepare the release notes.
+- A failure in one workflow does not stop the other workflows.
+
+If a workflow stops because of a version, first find out if a package from this tag is published or staged. The tag `go/vX.Y.Z` is also a published package.
+
+- If no package is published or staged, correct the package file on `main`. Delete the release and its tag. Then publish the release again.
+- If a package is published or staged, do not delete or move the tag. Set a new version in all the package files. Then publish a new release.
 
 ### Approve a staged npm version
 
@@ -103,21 +115,24 @@ To remove a staged version, use `npm stage reject <stage-id>`.
 
 If a publish job fails, correct the cause. Then do one of these steps:
 
-- Select **Re-run failed jobs** on the failed `Release` run.
-- Start the `Release` workflow manually on `main`. Enter the release tag, for example `v1.2.0`, and select the package that failed.
+- Select **Re-run failed jobs** on the failed run.
+- Start the release workflow of that package manually. Enter the release tag, for example `v1.2.0`.
 
 A registry does not accept the same version two times. If the registry has the version of a package, do not publish that package again. If a correction needs a code change, publish a new release.
 
 ### Registry setup (one-time, for maintainers)
 
-The publish jobs use trusted publishing (OpenID Connect). GitHub keeps no registry token. Each registry must trust this repository, the workflow file `release.yaml`, and the environment of the publish job:
+The publish jobs use trusted publishing (OpenID Connect). GitHub keeps no registry token. Each registry must trust this repository, the release workflow file of the package, and the environment of the publish job:
 
 | Registry | Location of the setting | Values |
 |---|---|---|
-| npm, for each of the two packages | Package **Settings** → **Trusted publishing** → **GitHub Actions** | Organization or user `Hyphen`, repository `open-feature`, workflow filename `release.yaml`, environment name `npm`. Do not allow `npm publish`. Then the trusted publisher can only stage a version. |
-| PyPI | Project **Publishing** settings → GitHub publisher | Owner `Hyphen`, repository name `open-feature`, workflow name `release.yaml`, environment name `pypi` |
-| NuGet | Account **Trusted Publishing** page → new policy | Repository owner `Hyphen`, repository `open-feature`, workflow file `release.yaml`, environment `nuget` |
+| npm, `@hyphen/openfeature-server-provider` | Package **Settings** → **Trusted publishing** → **GitHub Actions** | Organization or user `Hyphen`, repository `open-feature`, workflow filename `javascript-server-release.yaml`, environment name `npm` |
+| npm, `@hyphen/openfeature-web-provider` | Package **Settings** → **Trusted publishing** → **GitHub Actions** | Organization or user `Hyphen`, repository `open-feature`, workflow filename `javascript-web-release.yaml`, environment name `npm` |
+| PyPI | Project **Publishing** settings → GitHub publisher | Owner `Hyphen`, repository name `open-feature`, workflow name `python-release.yaml`, environment name `pypi` |
+| NuGet | Account **Trusted Publishing** page → new policy | Repository owner `Hyphen`, repository `open-feature`, workflow file `dotnet-release.yaml`, environment `nuget` |
 
+- On npm, do not allow `npm publish`. Then the trusted publisher can only stage a version.
+- If you change the name of a release workflow file, update its trusted publisher.
 - npm removes a new trusted publisher if it has no successful publish in 2 days. Add it immediately before the first release.
 - A new NuGet policy is active for 7 days. It becomes permanent after the first successful publish. You can start the 7 days again on the Trusted Publishing page.
 - On each npm package, set **Publishing access** to **Require two-factor authentication and disallow tokens**.
@@ -128,7 +143,7 @@ The workflows use these GitHub secrets:
 
 | Secret | Used by | Purpose |
 |---|---|---|
-| `NUGET_USER` | `release.yaml` | The nuget.org user name (not the email address) of the account that owns the trusted publishing policy. |
+| `NUGET_USER` | `dotnet-release.yaml` | The nuget.org user name (not the email address) of the account that owns the trusted publishing policy. |
 | `CODECOV_TOKEN` | `go-pr.yaml` | Upload of the Go coverage report to Codecov. |
 
 GitHub supplies `GITHUB_TOKEN` automatically. The workflows do not use `NPM_TOKEN`, `PYPI_TOKEN`, or `NUGET_API_KEY`. Delete these secrets.
