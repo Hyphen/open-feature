@@ -1,0 +1,113 @@
+name: .NET Release
+
+# This workflow publishes `Hyphen.OpenFeature.Provider` to NuGet. A maintainer
+# starts it manually for a release tag `vX.Y.Z`.
+#
+# The workflow does not change the version. It stops if the `.csproj` file
+# does not have the version of the tag. NuGet has no staged release. The
+# version becomes public when the publish job is complete.
+#
+# The publish job gets NuGet access through OpenID Connect (trusted
+# publishing). NuGet trusts this file name and the environment `nuget`. If you
+# change one of them, update the trusted publishing policy on NuGet. See
+# CONTRIBUTING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v1.2.0
+        type: string
+        required: true
+
+# Each job sets the permissions that it needs.
+permissions: {}
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: dotnet
+
+jobs:
+  # The check job has no registry access. The publish job runs no project code.
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check the release tag
+        working-directory: ${{ github.workspace }}
+        run: |
+          if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::The tag '$RELEASE_TAG' does not have the format vX.Y.Z."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - name: Check the version in the project file
+        run: |
+          FOUND="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj)"
+          if [ "v$FOUND" != "$RELEASE_TAG" ]; then
+            echo "::error file=dotnet/src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj::The version is $FOUND. The release tag is $RELEASE_TAG."
+            exit 1
+          fi
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore dependencies
+        run: dotnet restore
+      - name: Check format
+        run: dotnet format --verify-no-changes
+      - name: Test
+        run: dotnet test --no-restore
+      - name: Pack
+        run: dotnet pack src/Hyphen.OpenFeature.Provider/OpenFeature.Provider.csproj --configuration Release --output artifacts
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-package
+          path: dotnet/artifacts/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    name: Publish to NuGet
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Hyphen.OpenFeature.Provider
+    permissions:
+      id-token: write
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: dotnet-package
+          path: artifacts/
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      # NuGet changes the OpenID Connect token for an API key that stays
+      # valid for one hour.
+      - name: Log in to NuGet
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

@@ -1,7 +1,7 @@
 # Hyphen OpenFeature Providers
 
 [OpenFeature](https://openfeature.dev) providers for Hyphen Toggle, all in one repository.
-Each provider sits in its own directory with its own build and tests. All providers have the same version and release together. The published package names are the same as before the providers moved here.
+Each provider sits in its own directory with its own build and tests. All providers have the same version. The published package names are the same as before the providers moved here.
 
 ## Providers
 
@@ -33,22 +33,21 @@ The providers used to live in separate repositories. They were moved here with t
 
 ## Releases
 
-All packages have the same version. A maintainer sets the version by hand:
+All packages have the same version. A maintainer sets the version by hand. Each package has its own release workflow:
 
 1. A maintainer sets the version `X.Y.Z` in the package files and merges that change into `main`.
-2. The maintainer publishes a [GitHub release](https://github.com/Hyphen/open-feature/releases) with the tag `vX.Y.Z`, for example `v1.2.0`.
-3. `release.yaml` makes sure that the package files have the version of the tag. Then it runs the checks of each package.
-4. `release.yaml` publishes each package.
+2. The maintainer publishes a [GitHub release](https://github.com/Hyphen/open-feature/releases) with the tag `vX.Y.Z`, for example `v1.2.0`. The two npm workflows then start.
+3. The maintainer starts the .NET, Go, and Python release workflows manually with the tag `vX.Y.Z`.
 
-| Package | Published by |
-|---|---|
-| .NET | `release.yaml` → NuGet |
-| Go | `release.yaml` → tag `go/vX.Y.Z` (Go module proxy) |
-| JavaScript (server) | `release.yaml` → npm (staged) |
-| JavaScript (web) | `release.yaml` → npm (staged) |
-| Python | `release.yaml` → PyPI |
+| Package | Workflow | Start | Published to |
+|---|---|---|---|
+| .NET | `dotnet-release.yaml` | manual | NuGet |
+| Go | `go-release.yaml` | manual | tag `go/vX.Y.Z` (Go module proxy) |
+| JavaScript (server) | `javascript-server-release.yaml` | GitHub release, or manual | npm (staged) |
+| JavaScript (web) | `javascript-web-release.yaml` | GitHub release, or manual | npm (staged) |
+| Python | `python-release.yaml` | manual | PyPI |
 
-npm holds a staged version until a maintainer approves it. The publish jobs use trusted publishing (OpenID Connect), not registry tokens. See [CONTRIBUTING.md](CONTRIBUTING.md#releases) for the full procedure, the registry setup, and the GitHub secrets.
+Each workflow makes sure that its package file has the version of the tag. Then it runs the checks of the package and publishes it. npm holds a staged version until a maintainer approves it. The publish jobs use trusted publishing (OpenID Connect), not registry tokens. See [CONTRIBUTING.md](CONTRIBUTING.md#releases) for the full procedure, the registry setup, and the GitHub secrets.
 
 ## Contributing
 
